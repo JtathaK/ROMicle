@@ -41,7 +41,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          # unRAID's update check only understands a single image in Docker's own format
+          outputs: type=image,push=true,oci-mediatypes=false
           # build records include the committer's name and email
           provenance: false
           build-args: |
