@@ -1,19 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8b5cf6"/>
-      <stop offset="1" stop-color="#35c5f4"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#g)"/>
-  <!-- cartridge body -->
-  <path d="M20 12 h24 a4 4 0 0 1 4 4 v30 a4 4 0 0 1 -4 4 h-3 v2 h-18 v-2 h-3 a4 4 0 0 1 -4 -4 v-30 a4 4 0 0 1 4 -4 z" fill="#ffffff"/>
-  <!-- grip ridges -->
-  <rect x="22" y="16.5" width="20" height="3.4" rx="1.7" fill="#8b5cf6" opacity="0.28"/>
-  <rect x="22" y="22.5" width="20" height="3.4" rx="1.7" fill="#8b5cf6" opacity="0.28"/>
-  <!-- label -->
-  <rect x="21" y="30" width="22" height="16" rx="2.5" fill="#1f2126"/>
-  <!-- d-pad on label -->
-  <rect x="29.6" y="32.9" width="4.8" height="10.2" rx="1.2" fill="#35c5f4"/>
-  <rect x="26.9" y="35.6" width="10.2" height="4.8" rx="1.2" fill="#35c5f4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="43 13.5 380 380">
+  <title>ROMicle</title>
+  <rect x="43" y="13.5" width="380" height="380" rx="80" fill="#151a25"/>
+  <!-- pages -->
+  <g fill="#ff4d4f">
+    <path d="M138 45.5 180 66.5C207 80 223 97 229.5 121.5 215 102 202 94 180 84.5L138 67.5ZM115 66 185 95C203 103 215 114 223.5 129 217 123 214 121 205 118L115 90Z"/>
+    <path d="M328 45.5 286 66.5C259 80 243 97 236.5 121.5 251 102 264 94 286 84.5L328 67.5ZM351 66 281 95C263 103 251 114 242.5 129 249 123 252 121 261 118L351 90Z"/>
+  </g>
+  <!-- cartridge, with the d-pad and connector cut out -->
+  <path fill="#f3f5f7" fill-rule="evenodd" d="M94 101.5C94 96 98 93 104 94.5L206 127.2C214 130 213.5 142 232 142H234C252.5 142 252 130 260 127.2L362 94.5C368 93 372 96 372 101.5V297A7.5 7.5 0 0 1 364.5 304.5H351V354.5A7.5 7.5 0 0 1 343.5 362H323V332A6 6 0 0 0 317 326H149A6 6 0 0 0 143 332V362H122.5A7.5 7.5 0 0 1 115 354.5V304.5H101.5A7.5 7.5 0 0 1 94 297ZM220 176A8 8 0 0 0 212 184V213.5H182.5A8 8 0 0 0 174.5 221.5V247.5A8 8 0 0 0 182.5 255.5H212V284.5A8 8 0 0 0 220 292.5H246A8 8 0 0 0 254 284.5V255.5H283.5A8 8 0 0 0 291.5 247.5V221.5A8 8 0 0 0 283.5 213.5H254V184A8 8 0 0 0 246 176ZM151 334H162.5V362H151ZM170 334H180V362H170ZM187.5 334H197V362H187.5ZM205 334H315V362H205Z"/>
+  <path fill="#ff4d4f" stroke="#ff4d4f" stroke-width="2.5" stroke-linejoin="round" d="M233 187.5 241 196.8H225ZM233 281.3 225 272H241ZM186 234.5 195.5 226.5V242.5ZM280 234.5 270.5 226.5V242.5Z"/>
 </svg>

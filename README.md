@@ -1,4 +1,6 @@
-# 🕹️ ROMicle
+<p align="center"><img src="docs/logo.svg" width="260" alt="ROMicle"></p>
+
+# ROMicle
 
 An **arr-style ROM library manager** — Sonarr/Radarr, but for your ROM collection.
 
