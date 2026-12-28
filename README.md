@@ -11,6 +11,16 @@ your Newznab/Torznab indexers, and send grabs to **SABnzbd** (usenet) or
 **qBittorrent** (torrents). Finished downloads are imported into the right system
 folder automatically, renamed to their canonical No-Intro name.
 
+## Screenshots
+
+**Library:** every system, and how much of it you have
+
+![ROMicle library page showing 17 systems with progress bars](docs/screenshots/library.webp)
+
+**System page:** box art for every game, with region, have/missing and wanted filters
+
+![ROMicle Super Nintendo page showing game covers](docs/screenshots/super-nintendo.webp)
+
 ## Features
 
 - **Library scan** — point it at a ROM folder with one folder per system
