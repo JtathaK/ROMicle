@@ -1,0 +1,19 @@
+{
+  "name": "romicle",
+  "version": "0.2.0",
+  "private": true,
+  "description": "arr-style ROM library manager",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace server",
+    "dev:web": "npm run dev --workspace web",
+    "build": "npm run build --workspace web && npm run build --workspace server",
+    "start": "npm run start --workspace server"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

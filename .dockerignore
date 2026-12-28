@@ -1,0 +1,9 @@
+node_modules
+**/node_modules
+dist
+**/dist
+config
+dev/roms
+dev/downloads
+.claude
+*.log

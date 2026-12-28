@@ -1,0 +1,15 @@
+services:
+  romicle:
+    build: .
+    container_name: romicle
+    ports:
+      - "8484:8484"
+    environment:
+      - PUID=99
+      - PGID=100
+      - TZ=Etc/UTC
+    volumes:
+      - ./config:/config
+      - /path/to/your/roms:/roms
+      - /path/to/your/downloads:/downloads
+    restart: unless-stopped
