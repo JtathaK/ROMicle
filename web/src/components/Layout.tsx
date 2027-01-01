@@ -106,7 +106,8 @@ export default function Layout() {
       {menuOpen && <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />}
       <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
         <Link to="/" className="brand">
-          <img src="/logo.svg" alt="" /> ROMicle
+          <img className="mark" src="/logo.svg" alt="" />
+          <img className="name" src="/wordmark.webp" alt="ROMicle" width={640} height={113} />
         </Link>
         <nav>
           {NAV.map((item) => {

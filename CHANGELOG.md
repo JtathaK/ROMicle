@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 (2027-01-01)
+
+### Changed
+
+- New ROMicle name logo at the top of the sidebar.
+
+### Fixed
+
+- **Popular + hidden gems** suggestions keep to three well-known games for every hidden gem
+  from the top of the list. Before, short lists had too many hidden gems.
+
 ## 0.3.0 (2027-01-01)
 
 ### Added

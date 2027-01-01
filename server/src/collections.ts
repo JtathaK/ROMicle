@@ -356,7 +356,9 @@ function inOrder(games: Candidate[], options: SuggestOptions): Candidate[] {
     );
   }
   const mixed: Candidate[] = [];
-  const known = popular.filter((g) => !g.gem);
+  // systems take turns within each kind, so that the mix stays even from the first game on
+  const wellKnown = popular.filter((g) => !g.gem);
+  const known = options.spread ? inTurns(wellKnown) : wellKnown;
   while (known.length > 0 || gems.length > 0) {
     mixed.push(...known.splice(0, MIX_POPULAR), ...gems.splice(0, 1));
   }
@@ -372,7 +374,7 @@ export function suggest(collectionId: number, options: SuggestOptions) {
   const games = candidates(options.systems).filter((g) => !taken.has(g.title));
 
   const best = inOrder(games, options);
-  const order = options.spread ? inTurns(best) : best;
+  const order = options.spread && options.kind !== 'mix' ? inTurns(best) : best;
 
   const picked = new Set<Candidate>();
   let bytes = 0;

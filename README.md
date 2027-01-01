@@ -36,7 +36,7 @@ Deck or other handheld over your network, by USB or as a ZIP.
 
 **Collections:** a set of games sized for an SD card, ready to share, copy or download
 
-![Collection of 238 games using 96 GB of a 128 GB card, with network folder, USB drive and ZIP download options](docs/screenshots/collection.webp)
+![Collection of 262 games using 96 GB of a 128 GB card, with network folder, USB drive and ZIP download options](docs/screenshots/collection.webp)
 
 <details>
 <summary><b>More screenshots:</b> suggested games, adding games, and on a phone</summary>

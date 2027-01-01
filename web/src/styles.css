@@ -87,17 +87,18 @@ select:focus {
   gap: 10px;
   height: var(--topbar-h);
   padding: 0 16px;
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--accent);
   border-bottom: 1px solid var(--border);
-  letter-spacing: 0.5px;
 }
 
-.sidebar .brand img {
+.sidebar .brand .mark {
   width: 34px;
   height: 34px;
   border-radius: 6px;
+}
+
+.sidebar .brand .name {
+  width: 122px;
+  height: auto;
 }
 
 /* ---------------------------------------------------- system pictures */
