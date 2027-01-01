@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 (2027-01-01)
+
+### Changed
+
+- Your systems are now at the top of the sidebar, with the menu underneath. A long list of
+  systems scrolls on its own, so the menu always stays on screen.
+
 ## 0.3.1 (2027-01-01)
 
 ### Changed

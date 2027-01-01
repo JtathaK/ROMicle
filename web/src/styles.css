@@ -326,16 +326,35 @@ select:focus {
   background: var(--danger);
 }
 
+/* the systems give up their space first, so that the menu below stays on screen */
+.sidebar .nav-systems {
+  flex: 0 1000 auto;
+  min-height: 96px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: thin;
+  scrollbar-color: #4a4f59 transparent;
+}
+
+.sidebar .nav-main {
+  flex: 0 1 auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4f59 transparent;
+}
+
 .sidebar .nav-heading {
-  margin-top: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
   padding: 12px 16px 6px;
-  border-top: 1px solid var(--border);
+  background: #22252b;
   color: var(--muted);
   font-size: 11px;
   font-weight: 600;
 }
 
 .sidebar nav a.nav-system {
+  scroll-margin-top: 36px;
   padding: 6px 16px;
   font-size: 13px;
   gap: 8px;
@@ -375,6 +394,7 @@ select:focus {
 }
 
 .sidebar .foot {
+  margin-top: auto;
   padding: 12px 16px;
   color: var(--muted);
   font-size: 11px;

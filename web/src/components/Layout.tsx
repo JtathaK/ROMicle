@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { api, AppStatus, HealthIssue, System } from '../api';
 import { useEscape, usePoll } from '../hooks';
@@ -97,6 +97,12 @@ export default function Layout() {
   useEscape(() => setMenuOpen(false), menuOpen);
 
   const systemId = location.pathname.match(/^\/system\/([^/]+)/)?.[1];
+  // a long list of systems scrolls, so bring the open one into view
+  const systemsNav = useRef<HTMLElement>(null);
+  const systemsLoaded = systems.length > 0;
+  useEffect(() => {
+    systemsNav.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+  }, [systemId, systemsLoaded, menuOpen]);
   const title =
     systems.find((s) => s.id === systemId)?.name ??
     TITLES.find(([re]) => re.test(location.pathname))?.[1] ?? 'ROMicle';
@@ -109,7 +115,20 @@ export default function Layout() {
           <img className="mark" src="/logo.svg" alt="" />
           <img className="name" src="/wordmark.webp" alt="ROMicle" width={640} height={113} />
         </Link>
-        <nav>
+        {systems.length > 0 && (
+          <nav className="nav-systems" aria-label="My systems" ref={systemsNav}>
+            <div className="nav-heading">My systems</div>
+            {systems.map((s) => (
+              <NavLink key={s.id} to={`/system/${s.id}`} className="nav-system" title={s.name}>
+                <span className="name">
+                  <SystemLogo id={s.id} name={s.name} />
+                </span>
+                <span className="count">{s.have}</span>
+              </NavLink>
+            ))}
+          </nav>
+        )}
+        <nav className="nav-main" aria-label="Menu">
           {NAV.map((item) => {
             const open = item.match?.test(location.pathname) ?? false;
             return (
@@ -139,15 +158,6 @@ export default function Layout() {
               </Fragment>
             );
           })}
-          {systems.length > 0 && <div className="nav-heading">My systems</div>}
-          {systems.map((s) => (
-            <NavLink key={s.id} to={`/system/${s.id}`} className="nav-system" title={s.name}>
-              <span className="name">
-                <SystemLogo id={s.id} name={s.name} />
-              </span>
-              <span className="count">{s.have}</span>
-            </NavLink>
-          ))}
         </nav>
         <div className="foot">ROMicle v{status?.version ?? '…'}</div>
       </aside>
