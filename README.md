@@ -11,15 +11,49 @@ your Newznab/Torznab indexers, and send grabs to **SABnzbd** (usenet) or
 **qBittorrent** (torrents). Finished downloads are imported into the right system
 folder automatically, renamed to their canonical No-Intro name.
 
+You can also pick **collections** of games that fit an SD card, and get them onto a Steam
+Deck or other handheld over your network, by USB or as a ZIP.
+
+**[Screenshots](#screenshots)** · **[Features](#features)** · **[Install on unRAID](#running-on-unraid)** ·
+**[Updating](#updating)** · **[Collections](#collections)** · **[Steam Deck](#on-a-steam-deck-with-emudeck)** ·
+**[Changelog](CHANGELOG.md)**
+
 ## Screenshots
+
+*Taken with a demo library.*
 
 **Library:** every system, and how much of it you have
 
-![ROMicle library page showing 17 systems with progress bars](docs/screenshots/library.webp)
+![Library page showing nine systems, each with a photo, logo and progress bar](docs/screenshots/library.webp)
 
-**System page:** box art for every game, with region, have/missing and wanted filters
+**System page:** covers, years and ratings, sorted by popularity here
 
-![ROMicle Super Nintendo page showing game covers](docs/screenshots/super-nintendo.webp)
+![Super Nintendo page showing game covers with have and missing filters, a region list and a sort list](docs/screenshots/super-nintendo.webp)
+
+**Game page:** ratings, a write-up, details and screenshots
+
+![Super Metroid page with critic and player ratings, a write-up, release details and screenshots](docs/screenshots/game-page.webp)
+
+**Collections:** a set of games sized for an SD card, ready to share, copy or download
+
+![Collection of 238 games using 96 GB of a 128 GB card, with network folder, USB drive and ZIP download options](docs/screenshots/collection.webp)
+
+<details>
+<summary><b>More screenshots:</b> suggested games, adding games, and on a phone</summary>
+
+**Suggested games:** popular games and hidden gems that fit the space you have
+
+![Suggest games window with four kinds of suggestion, a system filter and a list of games to tick](docs/screenshots/suggest.webp)
+
+**Adding games:** the bar at the bottom shows how full the card is
+
+![PlayStation page with ticks on the games in the collection and a bar showing 96 GB of 128 GB used](docs/screenshots/adding.webp)
+
+**On a phone**
+
+<img src="docs/screenshots/phone-system.webp" width="300" alt="Super Nintendo page on a phone"> <img src="docs/screenshots/phone-collection.webp" width="300" alt="Collection page on a phone">
+
+</details>
 
 ## Features
 
@@ -108,6 +142,16 @@ The image is published automatically to GitHub Container Registry:
    containers), add a **remote path mapping** under **Settings → Media Management**.
 
 Anyone else (hi, friend 👋) can install it the same way. No account or login needed.
+
+### Updating
+
+1. **Docker** tab → **Check for Updates**.
+2. Click **apply update** next to ROMicle.
+3. The bottom left corner of ROMicle shows the new version. The
+   [changelog](CHANGELOG.md) says what's different.
+
+Your settings, collections and ROMs are kept. If unRAID says **not available** instead of
+checking, make sure the container's **Repository** is exactly `ghcr.io/jtathak/romicle:latest`.
 
 ### Optional setup for collections
 
@@ -200,6 +244,10 @@ SMB settings in unRAID decide who on your network can see it. Read-only access i
 these are links to the same files as your library.
 
 ### On a Steam Deck with EmuDeck
+
+> These steps haven't been tried on a real Steam Deck yet. If something doesn't work, please
+> [open an issue](https://github.com/JtathaK/ROMicle/issues). Copying by USB or ZIP is the
+> simpler choice.
 
 Name the collection without spaces (here `Deck`), share it, then in Desktop Mode create
 `/etc/systemd/system/home-deck-romicle.mount`:
