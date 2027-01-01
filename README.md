@@ -34,11 +34,21 @@ folder automatically, renamed to their canonical No-Intro name.
   decompressing), falling back to smart filename matching.
 - **Box art** — scraped automatically from libretro-thumbnails. No API keys, no
   accounts. Art is cached in `/config`.
+- **System pictures** — a photo and logo for every system, downloaded once and cached
+  in `/config`.
+- **Regions** — lists open on Australia + Europe; pick any other region (or all) on a
+  system page, or change the default under Settings → UI.
 - **Have / Missing / All toggle** — every system view can flip between the games you
   have, the full canonical game list, and what's missing.
 - **Tidy lists** — each game appears once, using the version you have or the best one for
   your region. Demos, prototypes, pirates, homebrew and modern re-releases are hidden.
   One setting brings every version back.
+- **Game pages** — click a game for a short write-up, release date, developer, genre,
+  screenshots and the files you have, with the download search underneath.
+- **Ratings and sorting** — sort any system by name, rating, popularity, release year or
+  recently added. Game pages also show Metacritic or GameRankings scores where known.
+- **Collections** — pick games for a handheld, up to the size of its SD card, or have
+  ROMicle suggest some. Share them on your network, copy them to USB or download a ZIP.
 - **Quick navigation** — A–Z jump bar (or just press a letter), continuous scrolling,
   system shortcuts in the sidebar, find and sort boxes, adjustable cover size.
 - **Wanted list** — bookmark missing games (or "Want all missing"), then run a manual
@@ -53,6 +63,8 @@ folder automatically, renamed to their canonical No-Intro name.
   scheduled tasks and logs.
 - **Single container** — SQLite database, no external services required.
 
+See the [changelog](CHANGELOG.md) for what's new in each version.
+
 ## Data sources (no keys required)
 
 | What | Source |
@@ -60,6 +72,13 @@ folder automatically, renamed to their canonical No-Intro name.
 | Canonical game lists | [libretro-database](https://github.com/libretro/libretro-database) (No-Intro / Redump DATs) |
 | Known BIOS files | [libretro-database](https://github.com/libretro/libretro-database) (System.dat), plus a few PlayStation versions it leaves out |
 | Box art | [libretro-thumbnails](https://github.com/libretro-thumbnails), with [GameTDB](https://www.gametdb.com) serial-based covers filling gaps on modern systems (PS3) |
+| Release dates, developers, genres | [libretro-database](https://github.com/libretro/libretro-database), then [Wikidata](https://www.wikidata.org) |
+| Player ratings, other names, missing facts | [LaunchBox Games Database](https://gamesdb.launchbox-app.com), refreshed weekly |
+| Critic scores | Metacritic and GameRankings scores, as listed on [Wikipedia](https://en.wikipedia.org) |
+| Game write-ups | [Wikipedia](https://en.wikipedia.org) (CC BY-SA), looked up the first time a game is opened, then libretro-database |
+| Screenshots | [libretro-thumbnails](https://github.com/libretro-thumbnails) |
+| System photos | [Carbon theme](https://github.com/fabricecaruso/es-theme-carbon) for EmulationStation, CC BY-NC-SA |
+| System logos | [Art Book Next theme](https://github.com/anthonycaccese/art-book-next-es-de) by Anthony Caccese, [CC BY-NC-SA 2.0](https://creativecommons.org/licenses/by-nc-sa/2.0/) |
 | System console icons | [retroarch-assets](https://github.com/libretro/retroarch-assets) |
 
 ## Running on unRAID
@@ -89,6 +108,14 @@ The image is published automatically to GitHub Container Registry:
    containers), add a **remote path mapping** under **Settings → Media Management**.
 
 Anyone else (hi, friend 👋) can install it the same way. No account or login needed.
+
+### Optional setup for collections
+
+- **Network folder:** in unRAID under **Settings → Global Share Settings**, *Tunable (support
+  Hard Links)* should be **Yes** (the default). Without it, ROMicle makes copies, which take up
+  space.
+- **USB drives:** edit the container and add a **Path**: container path `/usb`, host path
+  `/mnt/disks`, access mode **Read/Write - Slave**. This needs the *Unassigned Devices* plugin.
 
 ### docker-compose
 
@@ -145,6 +172,69 @@ The **BIOS Files** page identifies each one by:
 ROMicle doesn't search for or download BIOS files. They're copyrighted, so copy them
 from your own console.
 
+## Collections
+
+A collection is a set of games from your library, made to fit an SD card. Folders inside it
+have the names that EmuDeck and ES-DE use (`snes`, `gc`, `n3ds`, …). Games on several discs
+always go in together. BIOS files and saves aren't included.
+
+**Choosing games**
+
+- **Add games** opens your library with a + on every game you have, and a bar showing how
+  full the card is. Games that don't fit are refused.
+- **Suggest games** fills the space for you: most popular, highest rated, hidden gems, or a
+  mix of popular games and hidden gems, from all systems or the ones you pick. Popularity and
+  ratings come from LaunchBox players. Nothing is added until you've seen the list.
+
+**Getting them onto a device**
+
+| Way | Good for |
+| --- | --- |
+| Network folder | Playing over Wi-Fi without copying. Takes no extra space and follows changes. |
+| USB drive | Filling a card or stick plugged into the server |
+| ZIP | Smaller collections, on the computer you're using |
+
+The network folder is `_collections/<name>` inside your ROM share, for example
+`\\TOWER\roms\_collections\Deck`. ROMicle doesn't open anything to the internet: the share's own
+SMB settings in unRAID decide who on your network can see it. Read-only access is best, as
+these are links to the same files as your library.
+
+### On a Steam Deck with EmuDeck
+
+Name the collection without spaces (here `Deck`), share it, then in Desktop Mode create
+`/etc/systemd/system/home-deck-romicle.mount`:
+
+```ini
+[Unit]
+After=network-online.target
+Wants=network-online.target
+
+[Mount]
+What=//TOWER/roms/_collections/Deck
+Where=/home/deck/romicle
+Type=cifs
+Options=ro,guest,uid=1000,gid=1000,nofail
+
+[Install]
+WantedBy=multi-user.target
+```
+
+If TOWER isn't found, use the server's IP address. If the share needs a login, replace `guest`
+with `credentials=/home/deck/.smb`, a file with `username=` and `password=` lines. Then mount
+it and link each system into EmuDeck's folders (change the path if yours is on an SD card):
+
+```sh
+sudo systemctl enable --now home-deck-romicle.mount
+for d in /home/deck/romicle/*/; do
+  ln -sfn "$d" "/home/deck/Emulation/roms/$(basename "$d")/romicle"
+done
+```
+
+The games show up in ES-DE after a restart. Run the loop again after adding a new system.
+
+On a Windows handheld, map the network folder as a drive. Most Android emulators can't
+open network folders, so use USB or ZIP there.
+
 ## Development
 
 ```bash
@@ -166,6 +256,8 @@ node dev/mock-services.mjs      # mock Newznab/Torznab/SABnzbd/qBittorrent on :9
 | `PORT` | `8484` | WebUI/API port |
 | `CONFIG_DIR` | `/config` | Database, settings, cached art |
 | `ROMS_DIR` | `/roms` | ROM library root |
+| `COLLECTIONS_DIR` | `/roms/_collections` | Where shared collections go. Anywhere outside `/roms`, they're copies |
+| `USB_DIR` | `/usb` | Folder that holds the server's USB drives |
 | `PUID` / `PGID` | `99` / `100` | Runtime user (docker) |
 
 ## Legal note

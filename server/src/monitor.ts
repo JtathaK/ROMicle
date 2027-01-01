@@ -95,7 +95,7 @@ export interface DiskInfo {
   total: number | null;
 }
 
-async function diskInfo(label: string, dir: string): Promise<DiskInfo> {
+export async function diskInfo(label: string, dir: string): Promise<DiskInfo> {
   let timer: NodeJS.Timeout | undefined;
   try {
     const stat = await Promise.race([

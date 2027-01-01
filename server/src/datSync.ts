@@ -1,12 +1,14 @@
 import { db } from './db.js';
 import { config } from './config.js';
 import { parseDat, extractRegion } from './clrmamepro.js';
-import { log } from './log.js';
+import { syncFacts } from './gameFacts.js';
+import { applyRatings } from './launchbox.js';
+import { errorText, log } from './log.js';
 import { datPathCandidates, SystemDef } from './systems.js';
 import { titleInfo } from './titles.js';
 
 /** raise when more is read from the game lists, so they're downloaded again */
-const DAT_FORMAT = 2;
+const DAT_FORMAT = 3;
 const DAT_REFRESH_MS = 7 * 24 * 60 * 60 * 1000; // weekly
 
 async function fetchDat(def: SystemDef): Promise<string | null> {
@@ -57,6 +59,7 @@ function removeStale(systemId: string, current: Set<string>): number {
     const now = game.crc32 ? byCrc.get(game.crc32) : undefined;
     if (now !== undefined) {
       if (game.monitored) db.prepare('UPDATE games SET monitored = 1 WHERE id = ?').run(now);
+      db.prepare('UPDATE OR IGNORE collection_items SET game_id = ? WHERE game_id = ?').run(now, game.id);
       for (const table of ['rom_files', 'queue', 'history']) {
         db.prepare(`UPDATE ${table} SET game_id = ? WHERE game_id = ?`).run(now, game.id);
       }
@@ -133,6 +136,11 @@ export async function syncDat(def: SystemDef): Promise<{ games: number } | { err
     db.exec('ROLLBACK');
     throw err;
   }
+  // nice to have, so the list itself still counts as synced without it
+  await syncFacts(def).catch((err) =>
+    log.warn('Game lists', `No game details for ${def.name}: ${errorText(err)}`),
+  );
+  applyRatings(def.id);
   log.info(
     'Game lists',
     `${def.name}: ${games.length} entries` + (removed ? `, ${removed} outdated ones removed` : ''),

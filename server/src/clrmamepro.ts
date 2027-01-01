@@ -61,16 +61,19 @@ function tokenize(input: string): Token[] {
   return tokens;
 }
 
-/** Parse a DAT file, returning all `game` entries. */
-export function parseDat(content: string): DatGame[] {
+/** One `game ( … )` entry as written: values, nested blocks, or arrays of either. */
+export type DatBlock = Record<string, unknown>;
+
+/** Parse a DAT file, returning all `game` entries with every field. */
+export function parseDatBlocks(content: string): DatBlock[] {
   const tokens = tokenize(content);
-  const games: DatGame[] = [];
+  const blocks: DatBlock[] = [];
   let i = 0;
 
-  function parseBlock(): Record<string, unknown> {
+  function parseBlock(): DatBlock {
     // assumes current token is lparen; consumes through matching rparen
     i++; // consume (
-    const obj: Record<string, unknown> = {};
+    const obj: DatBlock = {};
     while (i < tokens.length && tokens[i].type !== 'rparen') {
       const key = tokens[i].text.toLowerCase();
       i++;
@@ -96,22 +99,7 @@ export function parseDat(content: string): DatGame[] {
     const tok = tokens[i];
     if (tok.type === 'value' && tok.text.toLowerCase() === 'game' && tokens[i + 1]?.type === 'lparen') {
       i++;
-      const block = parseBlock();
-      const name = typeof block.name === 'string' ? block.name : undefined;
-      if (!name) continue;
-      const romsRaw = block.rom === undefined ? [] : Array.isArray(block.rom) ? block.rom : [block.rom];
-      const roms: DatRom[] = romsRaw
-        .filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null)
-        .map((r) => ({
-          name: typeof r.name === 'string' ? r.name : undefined,
-          size: typeof r.size === 'string' ? Number(r.size) : undefined,
-          crc: typeof r.crc === 'string' ? r.crc.toLowerCase().padStart(8, '0') : undefined,
-        }));
-      games.push({
-        name,
-        serial: typeof block.serial === 'string' ? block.serial : undefined,
-        roms,
-      });
+      blocks.push(parseBlock());
     } else {
       // skip non-game top-level blocks (e.g. clrmamepro header)
       if (tok.type === 'value' && tokens[i + 1]?.type === 'lparen') {
@@ -122,12 +110,35 @@ export function parseDat(content: string): DatGame[] {
       }
     }
   }
+  return blocks;
+}
+
+/** Parse a DAT file, returning the named games and their files. */
+export function parseDat(content: string): DatGame[] {
+  const games: DatGame[] = [];
+  for (const block of parseDatBlocks(content)) {
+    const name = typeof block.name === 'string' ? block.name : undefined;
+    if (!name) continue;
+    const romsRaw = block.rom === undefined ? [] : Array.isArray(block.rom) ? block.rom : [block.rom];
+    const roms: DatRom[] = romsRaw
+      .filter((r): r is DatBlock => typeof r === 'object' && r !== null)
+      .map((r) => ({
+        name: typeof r.name === 'string' ? r.name : undefined,
+        size: typeof r.size === 'string' ? Number(r.size) : undefined,
+        crc: typeof r.crc === 'string' ? r.crc.toLowerCase().padStart(8, '0') : undefined,
+      }));
+    games.push({
+      name,
+      serial: typeof block.serial === 'string' ? block.serial : undefined,
+      roms,
+    });
+  }
   return games;
 }
 
 /** Extract the region tag from a No-Intro name, e.g. "Game (USA) (Rev 1)" → "USA" */
 export function extractRegion(name: string): string | null {
-  const m = name.match(/\(([^)]+)\)/);
+  const m = name.match(/\(([^()]+)\)/);
   if (!m) return null;
   const KNOWN =
     /USA|Europe|Japan|World|Australia|Canada|France|Germany|Italy|Spain|Korea|China|Brazil|Netherlands|Sweden|UK|Asia|Unknown/i;

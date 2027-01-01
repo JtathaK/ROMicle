@@ -2,6 +2,8 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { api, AppStatus, HealthIssue, System } from '../api';
 import { useEscape, usePoll } from '../hooks';
+import { CollectingProvider } from './Collecting';
+import { SystemLogo } from './SystemArt';
 
 interface NavItem {
   to: string;
@@ -14,6 +16,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: '/', label: 'Library', icon: '🕹️' },
+  { to: '/collections', label: 'Collections', icon: '🎒', match: /^\/collections\// },
   { to: '/bios', label: 'BIOS Files', icon: '💾' },
   { to: '/wanted', label: 'Wanted', icon: '🔖' },
   { to: '/activity', label: 'Activity', icon: '⏬' },
@@ -47,6 +50,7 @@ const NAV: NavItem[] = [
 const TITLES: [RegExp, string][] = [
   [/^\/$/, 'Library'],
   [/^\/system\//, 'System'],
+  [/^\/collections/, 'Collections'],
   [/^\/bios/, 'BIOS Files'],
   [/^\/wanted/, 'Wanted'],
   [/^\/activity/, 'Activity'],
@@ -137,7 +141,9 @@ export default function Layout() {
           {systems.length > 0 && <div className="nav-heading">My systems</div>}
           {systems.map((s) => (
             <NavLink key={s.id} to={`/system/${s.id}`} className="nav-system" title={s.name}>
-              <span className="name">{s.name}</span>
+              <span className="name">
+                <SystemLogo id={s.id} name={s.name} />
+              </span>
               <span className="count">{s.have}</span>
             </NavLink>
           ))}
@@ -161,9 +167,11 @@ export default function Layout() {
             <span className="error-text">ROM folder not found: {status.romsDir}</span>
           )}
         </header>
-        <main className="content">
-          <Outlet context={{ status }} />
-        </main>
+        <CollectingProvider>
+          <main className="content">
+            <Outlet context={{ status }} />
+          </main>
+        </CollectingProvider>
       </div>
     </div>
   );

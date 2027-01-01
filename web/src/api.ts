@@ -18,6 +18,47 @@ export interface Game {
   region: string | null;
   monitored: number;
   have: number;
+  /** first known release */
+  year: number | null;
+  /** out of 5, by LaunchBox players */
+  rating: number | null;
+  votes: number | null;
+}
+
+export type GameSort = 'name' | 'rating' | 'popular' | 'oldest' | 'newest' | 'added';
+
+/** everything known about one game */
+export interface GameDetails extends Game {
+  systemId: string;
+  systemName: string;
+  ratingUrl: string | null;
+  facts: {
+    year?: number;
+    month?: number;
+    developer?: string;
+    publisher?: string;
+    genre?: string;
+    series?: string;
+    players?: number;
+    rating?: string;
+  };
+  /** where any version of it came out */
+  regions: string[];
+  files: { path: string; filename: string; size: number | null }[];
+  /** ids of the collections it's in */
+  collections: number[];
+  downloads: Pick<QueueItem, 'id' | 'title' | 'status' | 'progress' | 'error'>[];
+  searchQuery: string;
+}
+
+export interface Article {
+  title: string | null;
+  text: string;
+  url: string | null;
+  source: string;
+  /** out of 100 */
+  critics: { site: string; score: number }[];
+  facts: { firstReleased?: number; developer?: string; publisher?: string; genre?: string };
 }
 
 export type GameFilter = 'all' | 'have' | 'missing' | 'wanted';
@@ -27,9 +68,13 @@ export interface GamesResponse {
   limit: number;
   offset: number;
   records: Game[];
-  /** games per A–Z bucket ("#" = not a letter) in the current filter, in list order */
+  /**
+   * what the list can be jumped through, in list order: games per A–Z bucket
+   * ("#" = not a letter), or per year ("?" = unknown); empty for other orders
+   */
   letters: { letter: string; count: number }[];
-  counts: Record<GameFilter, number>;
+  /** otherRegions: games you own that never came out in the region, left out of "have" */
+  counts: Record<GameFilter | 'otherRegions', number>;
 }
 
 export interface WantedGame {
@@ -229,6 +274,100 @@ export interface BiosOverview {
   noBiosNeeded: { name: string; inLibrary: boolean }[];
 }
 
+/** Games picked to take along, up to the size of a memory card. */
+export interface Collection {
+  id: number;
+  name: string;
+  /** null = no limit */
+  cardBytes: number | null;
+  /** what fits after formatting */
+  usableBytes: number | null;
+  bytes: number;
+  games: number;
+  systems: { id: string; name: string; games: number; bytes: number }[];
+  /** games to show covers of */
+  covers: number[];
+  share: {
+    folder: string;
+    path: string;
+    /** the folder it's in, within the ROM share; null when it's elsewhere */
+    inRoms: string | null;
+    mode: 'link' | 'copy' | null;
+    updatedAt: string | null;
+    updating: boolean;
+    done: number;
+    total: number;
+    error: string | null;
+    skipped: number;
+  } | null;
+}
+
+export interface CollectionGame {
+  id: number;
+  name: string;
+  label: string;
+  systemId: string;
+  systemName: string;
+  year: number | null;
+  rating: number | null;
+  votes: number | null;
+  size: number | null;
+  files: number;
+}
+
+export interface CollectionContents {
+  collection: Collection;
+  gameIds: number[];
+}
+
+export interface AddResult {
+  added: number;
+  tooBig: number;
+  notOwned: number;
+}
+
+export type SuggestionKind = 'popular' | 'rated' | 'mix' | 'gems';
+
+export interface Suggestions {
+  games: {
+    /** one for each disc */
+    ids: number[];
+    label: string;
+    systemId: string;
+    systemName: string;
+    size: number;
+    year: number | null;
+    votes: number;
+    rating: number | null;
+    gem: boolean;
+  }[];
+  bytes: number;
+  ranOut: boolean;
+}
+
+export interface CopyJob {
+  collectionId: number;
+  collection: string;
+  drive: string;
+  folder: string;
+  status: 'copying' | 'done' | 'failed' | 'cancelled';
+  files: number;
+  filesDone: number;
+  bytes: number;
+  bytesDone: number;
+  skipped: number;
+  conflicts: number;
+  current: string | null;
+  error: string | null;
+}
+
+export interface Drives {
+  /** false = ROMicle hasn't been given access to USB drives */
+  available: boolean;
+  drives: { name: string; free: number | null; total: number | null }[];
+  job: CopyJob | null;
+}
+
 export type LogLevel = 'info' | 'warn' | 'error';
 
 export interface LogEntry {
@@ -284,8 +423,9 @@ export const api = {
       region?: string;
       limit?: number;
       offset?: number;
-      /** start at this A–Z bucket instead of at an offset */
+      /** start at this A–Z bucket or year instead of at an offset */
       letter?: string;
+      sort?: GameSort;
     },
   ) => {
     const params = new URLSearchParams();
@@ -295,6 +435,7 @@ export const api = {
     if (opts.limit != null) params.set('limit', String(opts.limit));
     if (opts.offset != null) params.set('offset', String(opts.offset));
     if (opts.letter) params.set('letter', opts.letter);
+    if (opts.sort) params.set('sort', opts.sort);
     return request<GamesResponse>(`/api/systems/${systemId}/games?${params}`);
   },
   regions: (systemId: string) => request<string[]>(`/api/systems/${systemId}/regions`),
@@ -302,6 +443,9 @@ export const api = {
     request<{ id: number; path: string; filename: string; size: number }[]>(
       `/api/systems/${systemId}/unmatched`,
     ),
+  game: (gameId: number) => request<GameDetails>(`/api/games/${gameId}`),
+  article: (gameId: number) =>
+    request<{ article: Article | null }>(`/api/games/${gameId}/article`).then((r) => r.article),
   setMonitored: (gameId: number, monitored: boolean) =>
     request<{ ok: boolean }>(`/api/games/${gameId}/monitored`, {
       method: 'PUT',
@@ -368,6 +512,57 @@ export const api = {
   folders: () => request<{ folder: string; detected: string | null }[]>('/api/folders'),
   bios: () => request<BiosOverview>('/api/bios'),
 
+  collections: () => request<Collection[]>('/api/collections'),
+  collection: (id: number) =>
+    request<CollectionContents & { list: CollectionGame[] }>(`/api/collections/${id}`),
+  createCollection: (name: string, cardBytes: number | null) =>
+    request<Collection>('/api/collections', {
+      method: 'POST',
+      body: JSON.stringify({ name, cardBytes }),
+    }),
+  updateCollection: (
+    id: number,
+    changes: { name?: string; cardBytes?: number | null; shared?: boolean },
+  ) =>
+    request<Collection>(`/api/collections/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(changes),
+    }),
+  deleteCollection: (id: number) =>
+    request<{ ok: boolean }>(`/api/collections/${id}`, { method: 'DELETE' }),
+  addToCollection: (id: number, ids: number[]) =>
+    request<CollectionContents & AddResult>(`/api/collections/${id}/add`, {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    }),
+  removeFromCollection: (id: number, ids: number[]) =>
+    request<CollectionContents>(`/api/collections/${id}/remove`, {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    }),
+  suggest: (
+    id: number,
+    options: {
+      kind: SuggestionKind;
+      systems: string[];
+      spread: boolean;
+      deep: boolean;
+      bytes?: number;
+      max?: number;
+    },
+  ) =>
+    request<Suggestions>(`/api/collections/${id}/suggest`, {
+      method: 'POST',
+      body: JSON.stringify(options),
+    }),
+  drives: () => request<Drives>('/api/drives'),
+  copyToDrive: (id: number, drive: string, folder: string) =>
+    request<CopyJob>(`/api/collections/${id}/copy`, {
+      method: 'POST',
+      body: JSON.stringify({ drive, folder }),
+    }),
+  cancelCopy: () => request<{ ok: boolean }>('/api/drives/cancel', { method: 'POST' }),
+
   settings: () => request<Settings>('/api/settings'),
   saveSettings: (settings: Partial<Settings>) =>
     request<{ ok: boolean }>('/api/settings', {
@@ -386,4 +581,16 @@ export function formatBytes(bytes: number | null): string {
     unit++;
   }
   return `${value.toFixed(value >= 100 || unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+/** Sizes as printed on memory cards, where 1 GB is a billion bytes. */
+export function formatCard(bytes: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
+  return `${unit === 0 || value >= 100 ? Math.round(value) : Number(value.toFixed(1))} ${units[unit]}`;
 }

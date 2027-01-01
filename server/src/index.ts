@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { registerRoutes } from './routes.js';
 import { registerSystemRoutes } from './systemRoutes.js';
+import { registerCollectionRoutes } from './collectionRoutes.js';
 import { startTasks } from './tasks.js';
 import { startMonitor, version } from './monitor.js';
 import { log, serverLogStream } from './log.js';
@@ -20,6 +21,7 @@ const app = Fastify({
 
 registerRoutes(app);
 registerSystemRoutes(app);
+registerCollectionRoutes(app);
 
 // serve the built frontend when present (production / docker)
 const webDist = path.resolve(__dirname, '..', '..', 'web', 'dist');

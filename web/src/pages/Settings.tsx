@@ -349,8 +349,8 @@ function UiTab() {
               )}
             </select>
             <div className="hint">
-              Game lists open pre-filtered to this region. "World" releases and games you own are
-              always shown. Australia includes European releases, because nearly every game sold in
+              Game lists open on this region. "World" releases are always shown, and a game you
+              own never counts as missing, whichever region your copy is from. Australia includes European releases, because nearly every game sold in
               Australia was the European copy and is only labelled Europe.
               You can still switch regions on any system page.
             </div>

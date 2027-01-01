@@ -30,7 +30,7 @@ export function useHotkeys(handler: (key: string, event: KeyboardEvent) => void)
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
       if ((e.target as HTMLElement).closest?.('input, select, textarea')) return;
-      if (document.querySelector('.modal-overlay')) return;
+      if (document.querySelector('.modal-overlay, .game-page')) return;
       latest.current(e.key, e);
     };
     document.addEventListener('keydown', onKey);

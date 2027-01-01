@@ -5,6 +5,8 @@ import './styles.css';
 import Layout from './components/Layout';
 import Systems from './pages/Systems';
 import SystemDetail from './pages/SystemDetail';
+import Collections from './pages/Collections';
+import CollectionDetail from './pages/CollectionDetail';
 import Bios from './pages/Bios';
 import Wanted from './pages/Wanted';
 import Activity from './pages/Activity';
@@ -19,6 +21,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Systems /> },
       { path: 'system/:id', element: <SystemDetail /> },
+      { path: 'collections', element: <Collections /> },
+      { path: 'collections/:id', element: <CollectionDetail /> },
       { path: 'bios', element: <Bios /> },
       { path: 'wanted', element: <Wanted /> },
       { path: 'activity', element: <Activity /> },

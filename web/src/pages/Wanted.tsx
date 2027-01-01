@@ -96,7 +96,15 @@ export default function Wanted() {
             <tbody>
               {visible.map((g) => (
                 <tr key={g.id}>
-                  <td>{g.name}</td>
+                  <td>
+                    <Link
+                      className="game-link"
+                      to={`/system/${g.systemId}?game=${g.id}`}
+                      state={{ fromList: true }}
+                    >
+                      {g.name}
+                    </Link>
+                  </td>
                   <td>
                     <Link to={`/system/${g.systemId}`} style={{ color: 'var(--accent)' }}>
                       {g.systemName}

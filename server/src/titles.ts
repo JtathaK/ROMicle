@@ -31,7 +31,7 @@ function tagsOf(name: string): string[] {
   return [...name.matchAll(/\(([^()]*)\)/g)].map((m) => m[1].trim());
 }
 
-const bareName = (name: string) => name.replace(/\s*\([^()]*\)/g, '').trim();
+export const bareName = (name: string) => name.replace(/\s*\([^()]*\)/g, '').trim();
 
 /** "Rev 2" / "v02.01" / "Rev A" as a number that sorts */
 function versionOf(tag: string): number | null {
@@ -82,3 +82,25 @@ export function titleInfo(name: string, romName = ''): TitleInfo {
     quality: (english ? 1e8 : 0) - Math.min(unusual, 9) * 1e7 + Math.min(version, 9_999_999),
   };
 }
+
+/** "Legend of Zelda, The - A Link to the Past" → "The Legend of Zelda: A Link to the Past" */
+export function naturalName(name: string): string {
+  return bareName(name)
+    .split(' - ')
+    .map((part) => part.replace(/^(.+), (The|An?|Les?|La|Der|Die|Das|El|Los|Las|Il)$/, '$2 $1'))
+    .join(': ');
+}
+
+/** for comparing names: no punctuation, accents, leading "the" or "Disney's", or "(1994 video game)" */
+export const plainName = (name: string) =>
+  name
+    .replace(/\s*\([^()]*\)$/, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/^((walt )?disney('s|[/-]pixar('s)?| interactive's)|tom clancy's|sid meier's|the) /, '')
+    .replace(/[^\p{L}\p{N}]/gu, '');
+
+/** The same for one game in any database, whatever its punctuation and word order. */
+export const matchKey = (name: string) => plainName(naturalName(name));

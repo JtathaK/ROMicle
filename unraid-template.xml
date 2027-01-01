@@ -27,6 +27,7 @@
   <Config Name="Config" Target="/config" Default="/mnt/user/appdata/romicle" Mode="rw" Description="ROMicle database, settings and cached box art" Type="Path" Display="always" Required="true" Mask="false"/>
   <Config Name="ROMs" Target="/roms" Default="/mnt/user/roms" Mode="rw" Description="Your ROM library — one folder per system (snes, nes, gba, psx, ...)" Type="Path" Display="always" Required="true" Mask="false"/>
   <Config Name="Downloads" Target="/downloads" Default="/mnt/user/downloads" Mode="rw" Description="Completed downloads folder shared with SABnzbd / qBittorrent — ROMicle imports finished ROMs from here" Type="Path" Display="always" Required="false" Mask="false"/>
+  <Config Name="USB drives" Target="/usb" Default="" Mode="rw,slave" Description="Optional: lets ROMicle copy collections to a USB drive or SD card plugged into the server. Needs the Unassigned Devices plugin; set this to /mnt/disks" Type="Path" Display="always" Required="false" Mask="false"/>
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User ID for file permissions" Type="Variable" Display="advanced" Required="false" Mask="false"/>
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group ID for file permissions" Type="Variable" Display="advanced" Required="false" Mask="false"/>
 </Container>

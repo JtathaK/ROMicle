@@ -128,6 +128,61 @@ db.exec(`
     created_at TEXT NOT NULL
   );
 
+  -- release year, developer etc. (JSON), from libretro-database
+  CREATE TABLE IF NOT EXISTS game_facts (
+    game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+    data TEXT NOT NULL
+  );
+
+  -- games in the LaunchBox Games Database, and every name each one goes by
+  CREATE TABLE IF NOT EXISTS lb_games (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    rating REAL,
+    votes INTEGER NOT NULL,
+    wiki TEXT,
+    facts TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS lb_names (
+    system_id TEXT NOT NULL,
+    key TEXT NOT NULL,
+    lb_id INTEGER NOT NULL,
+    PRIMARY KEY (system_id, key)
+  ) WITHOUT ROWID;
+
+  -- write-ups (JSON), shared by all versions of a game; no data = none exists
+  CREATE TABLE IF NOT EXISTS game_articles (
+    system_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    data TEXT,
+    fetched_at INTEGER NOT NULL,
+    PRIMARY KEY (system_id, title)
+  );
+
+  CREATE TABLE IF NOT EXISTS collections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    card_bytes INTEGER,
+    folder TEXT,
+    shared_mode TEXT,
+    shared_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS collection_items (
+    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    PRIMARY KEY (collection_id, game_id)
+  ) WITHOUT ROWID;
+  CREATE INDEX IF NOT EXISTS idx_collection_items_game ON collection_items(game_id);
+  -- what was put in a shared collection's folder, so that only that is ever removed
+  CREATE TABLE IF NOT EXISTS collection_files (
+    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    source TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    mtime INTEGER NOT NULL,
+    PRIMARY KEY (collection_id, path)
+  ) WITHOUT ROWID;
+
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT
@@ -146,6 +201,14 @@ function addColumns(table: string, columns: Record<string, string>) {
 
 // see titles.ts; filled in when a system's game list is downloaded
 addColumns('games', { title: 'TEXT', extra: 'INTEGER', english: 'INTEGER', quality: 'INTEGER' });
+// see launchbox.ts; score is the rating adjusted for how many people voted
+addColumns('games', {
+  lb_id: 'INTEGER',
+  rating: 'REAL',
+  votes: 'INTEGER',
+  score: 'REAL',
+  year: 'INTEGER',
+});
 addColumns('systems', { dat_format: 'INTEGER' });
 db.exec('CREATE INDEX IF NOT EXISTS idx_games_title ON games(system_id, title)');
 

@@ -1,27 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, System } from '../api';
+import { SystemFanart } from '../components/SystemArt';
 import { useEscape, useSlashFocus, useStored } from '../hooks';
-
-function SystemArt({ systemId, name }: { systemId: string; name: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
-    return (
-      <div className="placeholder" style={{ fontSize: 15, color: 'var(--text)' }}>
-        {name}
-      </div>
-    );
-  }
-  return (
-    <img
-      className="system-icon"
-      src={`/api/system-art/${systemId}`}
-      alt={name}
-      loading="lazy"
-      onError={() => setFailed(true)}
-    />
-  );
-}
 
 function AddSystemModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
   const [defs, setDefs] = useState<{ id: string; name: string; added: boolean }[]>([]);
@@ -217,35 +198,23 @@ export default function Systems() {
       ) : visible.length === 0 ? (
         <div className="empty">No systems match “{find}”.</div>
       ) : (
-        <div className="poster-grid">
+        <div className="system-grid">
           {visible.map((s) => {
             const pct = s.total > 0 ? Math.round((s.have / s.total) * 100) : 0;
             return (
-              <Link to={`/system/${s.id}`} key={s.id} className="poster-card">
-                <div className="art">
-                  <SystemArt systemId={s.id} name={s.name} />
+              <Link to={`/system/${s.id}`} key={s.id} className="system-card" title={s.name}>
+                <SystemFanart id={s.id} name={s.name} />
+                <div className={`progress ${pct < 30 ? 'danger' : pct < 80 ? 'warn' : ''}`}>
+                  <div style={{ width: `${pct}%` }} />
                 </div>
                 <div className="meta">
-                  <div className="title" title={s.name}>
-                    {s.name}
-                  </div>
-                  <div className="sub">
-                    {s.have} / {s.total} games
-                  </div>
-                  <div style={{ margin: '6px 0' }}>
-                    <div className={`progress ${pct < 30 ? 'danger' : pct < 80 ? 'warn' : ''}`}>
-                      <div style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                  <div className="sub">
-                    {pct}% · <span className="mono">{s.folder}</span>
-                    {s.wanted > 0 && (
-                      <>
-                        {' · '}
-                        <span style={{ color: 'var(--accent)' }}>{s.wanted} wanted</span>
-                      </>
-                    )}
-                  </div>
+                  <span>
+                    {s.have.toLocaleString()} / {s.total.toLocaleString()} games
+                  </span>
+                  {s.wanted > 0 && (
+                    <span style={{ color: 'var(--accent)' }}>{s.wanted.toLocaleString()} wanted</span>
+                  )}
+                  <span className="pct">{pct}%</span>
                 </div>
               </Link>
             );

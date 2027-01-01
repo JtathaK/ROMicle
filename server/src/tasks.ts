@@ -4,6 +4,8 @@ import { pollQueue } from './queue.js';
 import { syncDat } from './datSync.js';
 import { matchSystem } from './matcher.js';
 import { systemById } from './systems.js';
+import { ratingsAreOld, syncRatings } from './launchbox.js';
+import { syncAllShares } from './collectionFiles.js';
 import { scanBios, syncBiosList } from './bios.js';
 import { errorText, log } from './log.js';
 
@@ -15,7 +17,8 @@ interface Task {
   /** when it runs, if not on a timer */
   trigger?: string;
   run: () => Promise<void>;
-  runOnStart?: boolean;
+  /** true, or a check made at startup */
+  runOnStart?: boolean | (() => boolean);
 }
 
 interface TaskState {
@@ -27,6 +30,8 @@ interface TaskState {
 }
 
 const HOUR = 60 * 60 * 1000;
+/** after a failure, e.g. because a website was down */
+const RETRY_MS = 6 * HOUR;
 
 const scanHours = () => Number(getSetting('scanIntervalHours') ?? 0) || 0;
 
@@ -54,6 +59,7 @@ const TASKS: Record<string, Task> = {
     run: async () => {
       await startScan();
       if (scanStatus.error) throw new Error(scanStatus.error);
+      void syncAllShares();
       void rerunTask('bios');
     },
     runOnStart: true,
@@ -70,6 +76,13 @@ const TASKS: Record<string, Task> = {
     description: 'Downloads the latest list of games for every system',
     intervalMs: () => 7 * 24 * HOUR,
     run: refreshGameLists,
+  },
+  ratings: {
+    name: 'Refresh ratings',
+    description: 'Downloads player ratings from the LaunchBox Games Database (about 115 MB)',
+    intervalMs: () => 7 * 24 * HOUR,
+    run: syncRatings,
+    runOnStart: ratingsAreOld,
   },
   queue: {
     name: 'Check downloads',
@@ -91,7 +104,8 @@ const schedulerStart = Date.now();
 function nextRun(id: string): number | null {
   const interval = TASKS[id].intervalMs();
   if (interval === 0) return null;
-  return (states.get(id)!.finishedAt ?? schedulerStart) + interval;
+  const { finishedAt, error } = states.get(id)!;
+  return (finishedAt ?? schedulerStart) + (error ? Math.min(interval, RETRY_MS) : interval);
 }
 
 /** Starts a task, or joins it if it's already running. Never rejects. */
@@ -148,7 +162,9 @@ export function listTasks() {
 }
 
 export function startTasks() {
-  for (const [id, task] of Object.entries(TASKS)) if (task.runOnStart) void runTask(id);
+  for (const [id, task] of Object.entries(TASKS)) {
+    if (typeof task.runOnStart === 'function' ? task.runOnStart() : task.runOnStart) void runTask(id);
+  }
   setInterval(() => {
     for (const id of Object.keys(TASKS)) {
       const due = nextRun(id);

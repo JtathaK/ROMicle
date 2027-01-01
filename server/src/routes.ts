@@ -6,16 +6,40 @@ import { config } from './config.js';
 import { SYSTEM_DEFS, systemById, systemForFolder } from './systems.js';
 import { scanStatus } from './scanner.js';
 import { biosDir } from './bios.js';
-import { listedGames, oneEntryPerGame, setMonitored } from './gameList.js';
+import {
+  defaultRegion,
+  listedGames,
+  oneEntryPerGame,
+  setDefaultRegion,
+  setMonitored,
+} from './gameList.js';
 import { shortName } from './titles.js';
+import { getFacts } from './gameFacts.js';
+import { getArticle } from './gameArticle.js';
+import { launchBoxGame } from './launchbox.js';
 import { rerunTask, runTask } from './tasks.js';
 import { downloadsDir, version } from './monitor.js';
 import { syncDat } from './datSync.js';
 import { matchSystem } from './matcher.js';
-import { getArtwork, getSystemArt } from './artwork.js';
+import { getArtwork, getSystemArt, isArtworkKind, SystemArtKind } from './artwork.js';
 import { searchAll, testIndexer, SearchResult } from './indexers.js';
 import { listClients, testClient, ClientRow } from './downloadClients.js';
 import { grabRelease } from './queue.js';
+
+const YEAR = "COALESCE(CAST(g.year AS TEXT), '?')";
+/**
+ * Ways to order a game list. Games without the detail go last; ties are by name.
+ * `group` is what the jump bar offers, in list order.
+ */
+const SORTS: Record<string, { order: string; group?: string; groupOrder?: string }> = {
+  rating: { order: 'g.score IS NULL, g.score DESC' },
+  popular: { order: 'COALESCE(g.votes, 0) DESC' },
+  oldest: { order: 'g.year IS NULL, g.year', group: YEAR, groupOrder: "1 = '?', 1" },
+  newest: { order: 'g.year IS NULL, g.year DESC', group: YEAR, groupOrder: "1 = '?', 1 DESC" },
+  added: {
+    order: 'COALESCE((SELECT MAX(rf.id) FROM rom_files rf WHERE rf.game_id = g.id), 0) DESC',
+  },
+};
 
 /** A–Z bucket for the jump bar; everything that isn't a plain letter is "#" */
 const LETTER = `CASE WHEN upper(substr(g.name, 1, 1)) BETWEEN 'A' AND 'Z'
@@ -24,8 +48,18 @@ const LETTER = `CASE WHEN upper(substr(g.name, 1, 1)) BETWEEN 'A' AND 'Z'
 /** hours between automatic rescans; 0 = only at startup */
 const SCAN_INTERVALS = [0, 1, 6, 12, 24, 168];
 
+/** what to search indexers for, unless something else is typed in */
+const searchQuery = (game: { name: string; systemId: string }) =>
+  `${game.name.replace(/[([][^)\]]*[)\]]/g, '').trim()} ${game.systemId}`;
+
+const SYSTEM_ART_TYPES: Record<SystemArtKind, string> = {
+  icon: 'image/png',
+  fanart: 'image/jpeg',
+  logo: 'image/svg+xml',
+};
+
 const GAME_FILTERS: Record<string, string> = {
-  have: 'g.have = 1',
+  have: 'g.have = 1 AND g.local = 1',
   missing: 'g.have = 0',
   wanted: 'g.monitored = 1',
 };
@@ -50,7 +84,7 @@ export function registerRoutes(app: FastifyInstance) {
 
   app.get('/api/systems', async () => {
     // the same numbers as the system's own page shows when it opens
-    const list = listedGames(getSetting('defaultRegion') ?? '');
+    const list = listedGames(defaultRegion());
     return db
       .prepare(
         `${list.sql}
@@ -114,13 +148,21 @@ export function registerRoutes(app: FastifyInstance) {
     return { id: def.id, folder, dat };
   });
 
-  app.get<{ Params: { id: string } }>('/api/system-art/:id', async (req, reply) => {
-    const local = await getSystemArt(req.params.id);
-    if (!local) return reply.code(404).send();
-    reply.header('Cache-Control', 'public, max-age=604800');
-    reply.type('image/png');
-    return reply.send(fs.createReadStream(local));
-  });
+  // /api/system-art/snes (icon), …/snes/fanart, …/snes/logo
+  app.get<{ Params: { id: string; kind?: string } }>(
+    '/api/system-art/:id/:kind?',
+    async (req, reply) => {
+      const kind = (req.params.kind ?? 'icon') as SystemArtKind;
+      if (!Object.hasOwn(SYSTEM_ART_TYPES, kind)) return reply.code(404).send();
+      const local = await getSystemArt(req.params.id, kind);
+      if (!local) return reply.code(404).send();
+      reply.header('Cache-Control', 'public, max-age=604800');
+      // logos are SVGs from elsewhere: never let one run anything if opened directly
+      reply.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      reply.type(SYSTEM_ART_TYPES[kind]);
+      return reply.send(fs.createReadStream(local));
+    },
+  );
 
   app.post<{ Params: { id: string } }>('/api/systems/:id/refresh-dat', async (req, reply) => {
     const def = systemById(req.params.id);
@@ -142,6 +184,7 @@ export function registerRoutes(app: FastifyInstance) {
       limit?: string;
       offset?: string;
       letter?: string;
+      sort?: string;
     };
   }>('/api/systems/:id/games', async (req, reply) => {
     const systemId = req.params.id;
@@ -165,38 +208,44 @@ export function registerRoutes(app: FastifyInstance) {
     const counts = db
       .prepare(
         `${list.sql}
-         SELECT COUNT(*) AS "all", COALESCE(SUM(g.have), 0) AS have,
+         SELECT COUNT(*) AS "all", COALESCE(SUM(g.have AND g.local), 0) AS have,
+           COALESCE(SUM(g.have AND NOT g.local), 0) AS otherRegions,
            COALESCE(SUM(g.have = 0), 0) AS missing,
            COALESCE(SUM(g.monitored), 0) AS wanted
          FROM listed g WHERE ${where.join(' AND ')}`,
       )
-      .get(...(params as [])) as Record<'all' | 'have' | 'missing' | 'wanted', number>;
+      .get(...(params as [])) as Record<'all' | 'have' | 'otherRegions' | 'missing' | 'wanted', number>;
 
     if (GAME_FILTERS[filter]) where.push(GAME_FILTERS[filter]);
     const whereSql = where.join(' AND ');
 
+    const sort = Object.hasOwn(SORTS, req.query.sort ?? '') ? SORTS[req.query.sort!] : null;
     // '#' sorts before A, so this is also the order games are listed in
-    const letters = db
+    const group = sort ? sort.group : LETTER;
+    const groups = db
       .prepare(
         `${list.sql}
-         SELECT ${LETTER} AS letter, COUNT(*) AS count
-         FROM listed g WHERE ${whereSql} GROUP BY 1 ORDER BY 1`,
+         SELECT letter, COUNT(*) AS count
+         FROM (SELECT ${group ?? "''"} AS letter FROM listed g WHERE ${whereSql})
+         GROUP BY letter ORDER BY ${(sort?.groupOrder ?? '1').replaceAll('1', 'letter')}`,
       )
       .all(...(params as [])) as { letter: string; count: number }[];
-    const total = letters.reduce((n, l) => n + l.count, 0);
+    const total = groups.reduce((n, l) => n + l.count, 0);
+    const letters = group ? groups : [];
 
-    // jump: start at the first game of this letter (or the next one that has any)
+    // jump: start at the first game of this letter (or the next one that has any), or year
     const letter = req.query.letter;
-    if (letter) {
-      offset = letters.filter((l) => l.letter < letter).reduce((n, l) => n + l.count, 0);
+    if (letter && group) {
+      const at = letters.findIndex((l) => (sort ? l.letter === letter : l.letter >= letter));
+      offset = letters.slice(0, at < 0 ? undefined : at).reduce((n, l) => n + l.count, 0);
     }
 
     const rows = db
       .prepare(
         `${list.sql}
-         SELECT g.id, g.name, g.region, g.monitored, g.have, g.several
+         SELECT g.id, g.name, g.region, g.monitored, g.have, g.several, g.year, g.rating, g.votes
          FROM listed g WHERE ${whereSql}
-         ORDER BY ${LETTER}, g.name COLLATE NOCASE, g.id LIMIT ? OFFSET ?`,
+         ORDER BY ${sort?.order ?? LETTER}, g.name COLLATE NOCASE, g.id LIMIT ? OFFSET ?`,
       )
       .all(...(params as []), limit, offset) as { name: string; several: number }[];
     const records = rows.map(({ several, ...game }) => ({
@@ -233,6 +282,75 @@ export function registerRoutes(app: FastifyInstance) {
       .all(req.params.id);
   });
 
+  app.get<{ Params: { id: string } }>('/api/games/:id', async (req, reply) => {
+    const game = db
+      .prepare(
+        `SELECT g.id, g.name, g.region, g.monitored, g.title, g.system_id AS systemId, s.name AS systemName
+         FROM games g JOIN systems s ON s.id = g.system_id WHERE g.id = ?`,
+      )
+      .get(Number(req.params.id)) as
+      | { id: number; name: string; region: string | null; monitored: number; title: string | null; systemId: string; systemName: string }
+      | undefined;
+    if (!game) return reply.code(404).send({ error: 'This game is no longer in the list' });
+
+    // every version of the game, or only this one when each has its own entry
+    const versions = db
+      .prepare(
+        `SELECT id, region, COALESCE(extra, 0) AS extra FROM games
+         WHERE id = ?1 OR (system_id = ?2 AND title = ?3)`,
+      )
+      .all(game.id, game.systemId, game.title) as { id: number; region: string | null; extra: number }[];
+    const ids = JSON.stringify(oneEntryPerGame() ? versions.map((v) => v.id) : [game.id]);
+    const files = db
+      .prepare(
+        `SELECT path, filename, size FROM rom_files
+         WHERE game_id IN (SELECT value FROM json_each(?)) ORDER BY filename`,
+      )
+      .all(ids);
+    const downloads = db
+      .prepare(
+        `SELECT id, title, status, progress, error FROM queue
+         WHERE game_id IN (SELECT value FROM json_each(?))
+           AND (status IN ('queued', 'downloading') OR (error IS NOT NULL AND status <> 'imported'))
+         ORDER BY added_at DESC LIMIT 3`,
+      )
+      .all(ids);
+    const regions = versions
+      .filter((v) => !v.extra && v.region)
+      .flatMap((v) => v.region!.split(',').map((r) => r.trim()));
+    const { description: _, ...facts } = getFacts(game.id);
+    const { title: __, ...rest } = game;
+    const listed = launchBoxGame(game.id);
+    return {
+      ...rest,
+      label: shortName(game.name),
+      have: files.length > 0 ? 1 : 0,
+      year: facts.year ?? null,
+      rating: listed?.rating ?? null,
+      votes: listed?.votes ?? null,
+      ratingUrl: listed && `https://gamesdb.launchbox-app.com/games/dbid/${listed.id}`,
+      facts,
+      regions: [...new Set(regions)].sort(),
+      files,
+      collections: (
+        db.prepare('SELECT collection_id AS id FROM collection_items WHERE game_id = ?').all(game.id) as {
+          id: number;
+        }[]
+      ).map((c) => c.id),
+      downloads,
+      searchQuery: searchQuery(game),
+    };
+  });
+
+  // separate, as it can take a few seconds the first time
+  app.get<{ Params: { id: string } }>('/api/games/:id/article', async (req, reply) => {
+    try {
+      return { article: await getArticle(Number(req.params.id)) };
+    } catch {
+      return reply.code(502).send({ error: "Couldn't reach Wikipedia. Try again in a minute." });
+    }
+  });
+
   app.put<{ Params: { id: string }; Body: { monitored: boolean } }>(
     '/api/games/:id/monitored',
     async (req, reply) => {
@@ -261,7 +379,7 @@ export function registerRoutes(app: FastifyInstance) {
   );
 
   app.get('/api/wanted', async () => {
-    const list = listedGames(getSetting('defaultRegion') ?? '');
+    const list = listedGames(defaultRegion());
     return db
       .prepare(
         `${list.sql}
@@ -275,13 +393,18 @@ export function registerRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------ artwork
 
-  app.get<{ Params: { gameId: string } }>('/api/artwork/:gameId', async (req, reply) => {
-    const local = await getArtwork(Number(req.params.gameId));
-    if (!local) return reply.code(404).send();
-    reply.header('Cache-Control', 'public, max-age=604800');
-    reply.type(local.endsWith('.jpg') ? 'image/jpeg' : 'image/png');
-    return reply.send(fs.createReadStream(local));
-  });
+  // /api/artwork/123 (cover), …/123/snap, …/123/title
+  app.get<{ Params: { gameId: string; kind?: string } }>(
+    '/api/artwork/:gameId/:kind?',
+    async (req, reply) => {
+      const kind = req.params.kind ?? 'boxart';
+      const local = isArtworkKind(kind) && (await getArtwork(Number(req.params.gameId), kind));
+      if (!local) return reply.code(404).send();
+      reply.header('Cache-Control', 'public, max-age=604800');
+      reply.type(local.endsWith('.jpg') ? 'image/jpeg' : 'image/png');
+      return reply.send(fs.createReadStream(local));
+    },
+  );
 
   // ------------------------------------------------------------- search
 
@@ -293,13 +416,10 @@ export function registerRoutes(app: FastifyInstance) {
       if (req.query.gameId) {
         gameId = Number(req.query.gameId);
         const game = db
-          .prepare('SELECT name, system_id FROM games WHERE id = ?')
-          .get(gameId) as { name: string; system_id: string } | undefined;
+          .prepare('SELECT name, system_id AS systemId FROM games WHERE id = ?')
+          .get(gameId) as { name: string; systemId: string } | undefined;
         if (!game) return reply.code(404).send({ error: 'Unknown game' });
-        if (!query) {
-          const clean = game.name.replace(/[([][^)\]]*[)\]]/g, '').trim();
-          query = `${clean} ${game.system_id}`;
-        }
+        query ||= searchQuery(game);
       }
       if (!query) return reply.code(400).send({ error: 'q or gameId required' });
       const { results, errors } = await searchAll(query);
@@ -508,7 +628,7 @@ export function registerRoutes(app: FastifyInstance) {
     oneEntryPerGame: oneEntryPerGame(),
     renameImports: getSetting('renameImports') !== 'false',
     scanIntervalHours: Number(getSetting('scanIntervalHours') ?? 0) || 0,
-    defaultRegion: getSetting('defaultRegion') ?? '',
+    defaultRegion: defaultRegion(),
     folderOverrides: getJsonSetting<Record<string, string>>('folderOverrides', {}),
     remotePathMappings: getJsonSetting<{ remote: string; local: string }[]>(
       'remotePathMappings',
@@ -522,7 +642,8 @@ export function registerRoutes(app: FastifyInstance) {
     const bios = biosDir();
     return fs
       .readdirSync(config.romsDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && path.join(config.romsDir, entry.name) !== bios)
+      .filter((entry) => entry.isDirectory())
+      .filter((entry) => ![bios, config.collectionsDir].includes(path.join(config.romsDir, entry.name)))
       .map((entry) => ({ folder: entry.name, detected: systemForFolder(entry.name)?.id ?? null }))
       .sort((a, b) => a.folder.localeCompare(b.folder));
   });
@@ -534,7 +655,7 @@ export function registerRoutes(app: FastifyInstance) {
       setSetting('biosDir', b.biosDir.trim());
       void rerunTask('bios');
     }
-    if (typeof b.defaultRegion === 'string') setSetting('defaultRegion', b.defaultRegion);
+    if (typeof b.defaultRegion === 'string') setDefaultRegion(b.defaultRegion);
     if (typeof b.oneEntryPerGame === 'boolean') {
       setSetting('oneEntryPerGame', String(b.oneEntryPerGame));
     }
